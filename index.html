@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stakeholder Sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero">
+  <svg class="orbits" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <circle cx="300" cy="40" r="58" fill="#0FB5AE"/>
+    <circle cx="372" cy="128" r="34" fill="#FDB633"/>
+    <circle cx="236" cy="150" r="20" fill="#F6A4B7"/>
+    <circle cx="352" cy="22" r="10" fill="#FF6E47"/>
+    <circle cx="196" cy="70" r="7" fill="#ffffff"/>
+  </svg>
+  <div class="hero-in">
+    <p class="kicker">Stakeholder sandbox</p>
+    <h1 id="proj">Loading…</h1>
+    <p class="sync" id="sync" role="status">Connecting…</p>
+  </div>
+</header>
+
+<nav class="bar" aria-label="Sandbox">
+  <div class="tabs" role="tablist" id="tabs">
+    <button type="button" role="tab" data-tab="map">Map</button>
+    <button type="button" role="tab" data-tab="groups">By group</button>
+    <button type="button" role="tab" data-tab="list">List</button>
+    <button type="button" role="tab" data-tab="versions">Versions</button>
+    <button type="button" role="tab" data-tab="workshop">Workshop</button>
+  </div>
+  <div class="acts">
+    <button type="button" class="btn" id="act-add">Add stakeholder</button>
+    <button type="button" class="btn" id="act-import">Import spreadsheet</button>
+    <button type="button" class="btn" id="act-export">Export</button>
+    <button type="button" class="btn" id="act-version">Save version</button>
+    <button type="button" class="btn" id="act-undo">Undo</button>
+    <button type="button" class="btn pri" id="act-ai">Assistants</button>
+  </div>
+</nav>
+
+<p class="samplenote" id="samplenote" hidden>Sample project: every stakeholder here is fictional. Import your own spreadsheet to replace it.</p>
+
+<main class="main" id="main">
+  <section class="view" id="view" aria-live="off"></section>
+  <aside class="panel" id="panel" aria-label="Stakeholder details"></aside>
+</main>
+
+<footer class="foot">
+  <p>Built with Claude from a plain-English description. <button type="button" class="linkbtn" id="act-reset">Reset to the sample project</button></p>
+</footer>
+
+<aside class="drawer" id="drawer" hidden aria-label="Assistants">
+  <div class="drawer-in" id="drawer-in"></div>
+</aside>
+
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-in" id="modal-in"></div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="print" aria-hidden="true"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

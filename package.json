@@ -1,0 +1,8 @@
+{
+  "name": "stakeholder-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A shared stakeholder mapping sandbox: custom axes, versions with change analysis, workshop labels and AI assistants.",
+  "engines": { "node": ">=20" }
+}
