@@ -17,9 +17,9 @@ const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^
 const num = v => Math.round(clamp(Number(v) || 0, 0, 100));
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 
-const PALETTE = ['#0000FF','#0FB5AE','#FDB633','#F6A4B7','#FF6E47','#9A1BBE','#18A0FB','#A4CE4E','#FFC9B5','#7A7DF5'];
+const PALETTE = ['#993BFF','#361A54','#FFCA36','#AC145A','#BA82FF','#0097A9','#EA7600','#8F993E','#6B6478','#E59577'];
 const STANCE_ORDER = ['Supportive','Neutral','Opposed','Unknown'];
-const STANCE_COL = {Supportive:'#0FB5AE', Neutral:'#FDB633', Opposed:'#EB003B', Unknown:'#C9CBD9'};
+const STANCE_COL = {Supportive:'#993BFF', Neutral:'#FFCA36', Opposed:'#AC145A', Unknown:'#C9C0D6'};
 const CONF = {low:'Low', med:'Medium', high:'High'};
 const textOn = hex => { const h = hex.replace('#',''); const [r,g,b] = [0,2,4].map(i => parseInt(h.substr(i,2),16)/255).map(c => c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4); return (0.2126*r + 0.7152*g + 0.0722*b) > 0.4 ? '#0b0b1f' : '#ffffff'; };
 
@@ -63,7 +63,7 @@ function seed() {
 let W = null, rev = 0, mode = 'loading', dirty = false, saving = false, dragging = false, aiLive = false;
 let saveTimer = null, undoStack = [], aTab = 'scout', aBusy = null, aRes = {}, aInput = {}, photo = null, narrative = null, confirmKey = null;
 const LOCALKEY = 'stakeholder-sandbox-workspace-v1', UIKEY = 'stakeholder-sandbox-ui-v1';
-let UI = {tab:'map', sel:null, x:'interest', y:'power', color:'sector', group:'sector', compare:'', sort:'code', dir:1, vA:'v0', vB:'now',
+let UI = {tab:'map', sel:null, x:'interest', y:'power', color:'sector', group:'sector', size:'appetite', compare:'', sort:'code', dir:1, vA:'v0', vB:'now',
   label:{size:'large', sector:true, stance:true, blanks:4, poster:true}, highlight:null, hlNote:''};
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UIKEY) || '{}')); } catch (e) {}
 UI.highlight = null;
@@ -89,6 +89,8 @@ function fixView() {
   const dk = W.dims.map(d => d.key), ck = W.cats.map(c => c.key);
   if (!dk.includes(UI.x)) UI.x = dk.includes('interest') ? 'interest' : dk[0];
   if (!dk.includes(UI.y) || UI.y === UI.x) UI.y = dk.find(k => k === 'power' && k !== UI.x) || dk.find(k => k !== UI.x) || dk[0];
+  if (UI.size === undefined) UI.size = dk.includes('appetite') ? 'appetite' : '';
+  if (UI.size && !dk.includes(UI.size)) UI.size = '';
   if (!ck.includes(UI.color)) UI.color = ck[0];
   if (!ck.includes(UI.group)) UI.group = ck[0];
   if (UI.sel && !byId(UI.sel)) UI.sel = null;
@@ -188,11 +190,12 @@ function renderMap() {
   if (v.dataset.kind !== 'map' || !$('#board', v)) {
     v.dataset.kind = 'map';
     v.innerHTML = `<div class="mapbar">
-      <div class="ctl"><label for="m-x">Across</label><select id="m-x"></select></div>
-      <div class="ctl"><label for="m-y">Up</label><select id="m-y"></select></div>
-      <div class="ctl"><label for="m-c">Colour by</label><select id="m-c"></select></div>
-      <div class="ctl"><label for="m-v">Compare with</label><select id="m-v"></select></div>
-      <button type="button" class="btn quiet" id="m-dim">Add a dimension</button></div>
+      <div class="ctl" data-tip="Choose what the horizontal axis measures."><label for="m-x">Across</label><select id="m-x"></select></div>
+      <div class="ctl" data-tip="Choose what the vertical axis measures."><label for="m-y">Up</label><select id="m-y"></select></div>
+      <div class="ctl" data-tip="Colour the bubbles by sector, stance or any other category."><label for="m-c">Colour by</label><select id="m-c"></select></div>
+      <div class="ctl" data-tip="Show where each stakeholder sat in an earlier version, with a line to where they are now."><label for="m-v">Compare with</label><select id="m-v"></select></div>
+      <div class="ctl" data-tip="Make bubbles bigger or smaller by a third dimension, or keep them all the same."><label for="m-s">Size</label><select id="m-s"></select></div>
+      <button type="button" class="tb" id="m-dim" data-tip="Create a new score (e.g. support, urgency) or category (e.g. region) to map and colour by.">Add a dimension</button></div>
       <div class="hlbar" id="hlbar" hidden></div>
       <div class="qrow"><span id="q-tl"></span><span id="q-tr"></span></div>
       <div class="mapbox"><div class="yl" id="m-yl"></div><div class="board" id="board"><svg id="lines" aria-hidden="true"></svg><div id="ghosts" aria-hidden="true"></div><div id="pills" role="list"></div></div></div>
@@ -200,21 +203,21 @@ function renderMap() {
       <div class="legend" id="legend"></div>`;
     boardRO.observe($('#board'));
   }
-  $('#m-x').innerHTML = dimOpts(UI.x); $('#m-y').innerHTML = dimOpts(UI.y); $('#m-c').innerHTML = catOpts(UI.color);
+  $('#m-x').innerHTML = dimOpts(UI.x); $('#m-y').innerHTML = dimOpts(UI.y); $('#m-c').innerHTML = catOpts(UI.color); $('#m-s').innerHTML = opt('', 'Same for all', UI.size) + dimOpts(UI.size);
   $('#m-v').innerHTML = opt('', 'Nothing', UI.compare) + W.versions.map(x => opt(x.id, `${x.label} (${fmtDate(x.at)})`, UI.compare)).join('');
   $('#m-yl').textContent = dimLabel(UI.y) + ' →'; $('#m-xl').textContent = dimLabel(UI.x) + ' →';
   const qn = quadNames(), cnt = {tl:0, tr:0, bl:0, br:0}; W.items.forEach(i => cnt[quadOf(i)]++);
   for (const k in qn) $('#q-' + k).innerHTML = `${esc(qn[k])}<b>${cnt[k]}</b>`;
   const hb = $('#hlbar');
-  if (UI.highlight) { hb.hidden = false; hb.innerHTML = `<span>${esc(UI.hlNote)}</span><button type="button" class="btn small" id="hl-clear">Show everyone</button>`; } else hb.hidden = true;
+  if (UI.highlight) { hb.hidden = false; hb.innerHTML = `<span>${esc(UI.hlNote)}</span><button type="button" class="btn small" id="hl-clear" data-tip="Stop highlighting and show every stakeholder again.">Show everyone</button>`; } else hb.hidden = true;
   const pills = $('#pills'), have = new Map([...pills.children].map(el => [el.dataset.id, el]));
   const base = UI.compare ? W.versions.find(x => x.id === UI.compare) : null;
   W.items.forEach(it => {
     let el = have.get(it.id);
-    if (!el) { el = document.createElement('div'); el.className = 'pill'; el.dataset.id = it.id; el.tabIndex = 0; el.setAttribute('role', 'listitem'); pills.appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.className = 'pill'; el.dataset.id = it.id; el.tabIndex = 0; el.setAttribute('role', 'listitem'); el.innerHTML = '<span class="b"></span><span class="t"></span>'; pills.appendChild(el); }
     have.delete(it.id);
     const c = colorOf(UI.color, it[UI.color]);
-    el.textContent = it.name; el.style.background = c; el.style.color = textOn(c);
+    el.lastChild.textContent = it.name; el.firstChild.style.background = c;
     el.classList.toggle('low', it.confidence === 'low');
     el.classList.toggle('sel', it.id === UI.sel);
     el.classList.toggle('dim', !!UI.highlight && !UI.highlight.includes(it.code));
@@ -225,26 +228,49 @@ function renderMap() {
   $('#ghosts').innerHTML = base ? base.items.filter(b => byId(b.id)).map(b => `<span class="ghost${b.id === UI.sel ? ' on' : ''}" data-g="${esc(b.id)}"></span>`).join('') : '';
   const vals = catValues(UI.color);
   $('#legend').innerHTML = vals.map(val => `<span class="lg"><i style="background:${colorOf(UI.color, val)}"></i>${esc(val)}</span>`).join('') +
-    `<span class="lg"><i class="dash"></i>Low confidence</span>` + (base ? `<span class="lg"><i class="hollow"></i>Position at “${esc(base.label)}”</span>` : '');
+    `<span class="lg"><i class="dash"></i>Low confidence</span>` + (base ? `<span class="lg"><i class="hollow"></i>Position at “${esc(base.label)}”</span>` : '') + (UI.size ? `<span class="lg">Bubble size: ${esc(dimLabel(UI.size).toLowerCase())}</span>` : '') + `<span class="lg" id="hidnote" hidden>Some labels are hidden so they don't overlap: tap a bubble to see who it is</span>`;
   layoutPills();
 }
+const diam = it => UI.size ? Math.round(12 + (Number(it[UI.size]) || 0) / 100 * 26) : 18;
 function layoutPills() {
   const board = $('#board'); if (!board || UI.tab !== 'map') return;
   const Wd = board.clientWidth, H = board.clientHeight; if (!Wd) return;
-  const at = (x, y, w, h) => ({x:clamp(x / 100 * Wd, w / 2 + 4, Wd - w / 2 - 4), y:clamp((1 - y / 100) * H, h / 2 + 4, H - h / 2 - 4)});
+  const pad = 22;
+  const anchor = (x, y) => ({x:pad + (x ?? 50) / 100 * (Wd - 2 * pad), y:pad + (1 - (y ?? 50) / 100) * (H - 2 * pad)});
+  const els = [...$('#pills').children].map(el => ({el, it:byId(el.dataset.id)})).filter(o => o.it);
+  const boxes = [];
+  els.forEach(o => {
+    o.p = anchor(o.it[UI.x], o.it[UI.y]); o.r = diam(o.it) / 2;
+    o.el.style.left = o.p.x + 'px'; o.el.style.top = o.p.y + 'px';
+    o.el.firstChild.style.width = o.el.firstChild.style.height = (o.r * 2) + 'px';
+    boxes.push({x1:o.p.x - o.r - 3, y1:o.p.y - o.r - 3, x2:o.p.x + o.r + 3, y2:o.p.y + o.r + 3});
+  });
+  const ov = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+  let hidden = 0;
+  const order = [...els].sort((a, b) => (b.it.id === UI.sel) - (a.it.id === UI.sel) || a.p.y - b.p.y || a.p.x - b.p.x);
+  for (const o of order) {
+    const t = o.el.lastChild, w = t.offsetWidth, h = t.offsetHeight, r = o.r, g = 6;
+    const cands = [[r + g, -h / 2, 'left'], [-r - g - w, -h / 2, 'right'], [r + 2, -r - h + 2, 'left'], [r + 2, r - 2, 'left'], [-r - 2 - w, -r - h + 2, 'right'], [-r - 2 - w, r - 2, 'right'], [-w / 2, -r - 3 - h, 'center'], [-w / 2, r + 3, 'center']];
+    let best = null, bestS = Infinity;
+    for (const [dx, dy, al] of cands) {
+      const bx = {x1:o.p.x + dx - 2, y1:o.p.y + dy - 1, x2:o.p.x + dx + w + 2, y2:o.p.y + dy + h + 1};
+      let sc = (bx.x1 < 2 || bx.y1 < 2 || bx.x2 > Wd - 2 || bx.y2 > H - 2) ? 1e7 : 0;
+      for (const q of boxes) sc += ov(bx, q);
+      if (sc < bestS) { bestS = sc; best = [dx, dy, bx, al]; if (sc === 0) break; }
+    }
+    t.style.transform = `translate(${best[0]}px,${best[1]}px)`; t.style.textAlign = best[3];
+    const hide = bestS > 0.2 * w * h && o.it.id !== UI.sel;
+    t.style.visibility = hide ? 'hidden' : ''; if (hide) hidden++; else boxes.push(best[2]);
+  }
+  const hn = $('#hidnote'); if (hn) hn.hidden = !hidden;
   const base = UI.compare ? W.versions.find(x => x.id === UI.compare) : null;
   let svg = '';
-  for (const el of $('#pills').children) {
-    const it = byId(el.dataset.id); if (!it) continue;
-    const p = at(it[UI.x], it[UI.y], el.offsetWidth, el.offsetHeight);
-    el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-    if (base) {
-      const b = base.items.find(o => o.id === it.id); if (!b) continue;
-      const g = at(b[UI.x] ?? 50, b[UI.y] ?? 50, 14, 14), ge = $(`#ghosts [data-g="${CSS.escape(it.id)}"]`);
-      if (ge) { ge.style.left = g.x + 'px'; ge.style.top = g.y + 'px'; }
-      if (Math.hypot(g.x - p.x, g.y - p.y) > 18) svg += `<line x1="${g.x}" y1="${g.y}" x2="${p.x}" y2="${p.y}" class="${it.id === UI.sel ? 'on' : ''}"/>`;
-    }
-  }
+  if (base) els.forEach(o => {
+    const b = base.items.find(v => v.id === o.it.id); if (!b) return;
+    const gp = anchor(b[UI.x], b[UI.y]), ge = $(`#ghosts [data-g="${CSS.escape(o.it.id)}"]`);
+    if (ge) { ge.style.left = gp.x + 'px'; ge.style.top = gp.y + 'px'; }
+    if (Math.hypot(gp.x - o.p.x, gp.y - o.p.y) > o.r + 8) svg += `<line x1="${gp.x}" y1="${gp.y}" x2="${o.p.x}" y2="${o.p.y}" class="${o.it.id === UI.sel ? 'on' : ''}"/>`;
+  });
   const s = $('#lines'); s.setAttribute('viewBox', `0 0 ${Wd} ${H}`); s.innerHTML = svg;
 }
 
@@ -253,13 +279,13 @@ function renderGroups() {
   const v = $('#view'); v.dataset.kind = 'groups';
   const g = UI.group, vals = catValues(g), sk = UI.y;
   v.innerHTML = `<div class="mapbar">
-    <div class="ctl"><label for="g-by">Group by</label><select id="g-by">${catOpts(g)}</select></div>
-    <div class="ctl"><label for="g-sort">Sort by</label><select id="g-sort">${dimOpts(sk)}</select></div>
-    <div class="ctl"><label for="g-c">Colour by</label><select id="g-c">${catOpts(UI.color)}</select></div></div>
+    <div class="ctl" data-tip="Which category makes the columns."><label for="g-by">Group by</label><select id="g-by">${catOpts(g)}</select></div>
+    <div class="ctl" data-tip="Order each column by this score, highest first."><label for="g-sort">Sort by</label><select id="g-sort">${dimOpts(sk)}</select></div>
+    <div class="ctl" data-tip="Colour the dots by any category."><label for="g-c">Colour by</label><select id="g-c">${catOpts(UI.color)}</select></div></div>
     <div class="cols" id="cols">${vals.map(val => {
       const items = W.items.filter(i => (i[g] || 'Unassigned') === val).sort((a, b) => b[sk] - a[sk]);
       return `<section class="col" data-val="${esc(val)}"><h3><span class="dot" style="background:${colorOf(g, val)}"></span>${esc(val)}<b>${items.length}</b></h3>
-        <div class="colbody">${items.map(i => { const c = colorOf(UI.color, i[UI.color]); return `<div class="gpill${i.confidence === 'low' ? ' low' : ''}${i.id === UI.sel ? ' sel' : ''}" tabindex="0" data-id="${esc(i.id)}" style="background:${c};color:${textOn(c)}"><span>${esc(i.name)}</span><span>${i[sk]}</span></div>`; }).join('')}</div></section>`;
+        <div class="colbody">${items.map(i => { const c = colorOf(UI.color, i[UI.color]); return `<div class="gpill${i.confidence === 'low' ? ' low' : ''}${i.id === UI.sel ? ' sel' : ''}" tabindex="0" data-id="${esc(i.id)}"><span class="gb" style="background:${c}"></span><span class="gn">${esc(i.name)}</span><span class="gv">${i[sk]}</span></div>`; }).join('')}</div></section>`;
     }).join('')}</div>
     <p class="hint">Drag a stakeholder into another column to reclassify it. The number is its ${esc(dimLabel(sk).toLowerCase())} score.</p>`;
 }
@@ -296,7 +322,7 @@ function renderPanel() {
       <p class="mute" style="margin:0">Click one on the map to edit it, or drag it to move it.</p>
       <div class="stats">${['tr','tl','br','bl'].map(k => `<div class="stat"><b>${cnt[k]}</b><span>${esc(qn[k])}</span></div>`).join('')}</div>
       <p style="margin:0">${last ? `Last saved version: <b>${esc(last.label)}</b>, ${fmtDate(last.at)}.` : 'No versions saved yet.'}</p>
-      <button type="button" class="btn pri" data-act="add">Add stakeholder</button>`;
+      <button type="button" class="btn pri" data-act="add" data-tip="Add someone new in the middle of the map, then name them and drag them into place.">Add stakeholder</button>`;
     return;
   }
   const q = quadOf(it), qn = quadNames();
@@ -305,11 +331,11 @@ function renderPanel() {
     <label for="ed-name" class="sr" hidden>Name</label><input id="ed-name" class="namein" value="${esc(it.name)}" aria-label="Name">
     ${W.cats.map(c => `<div class="field"><label for="ed-c-${esc(c.key)}">${esc(c.label)}</label><input id="ed-c-${esc(c.key)}" data-cat="${esc(c.key)}" list="dl-${esc(c.key)}" value="${esc(it[c.key] || '')}"><datalist id="dl-${esc(c.key)}">${catValues(c.key).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`).join('')}
     ${W.dims.map(d => `<div class="field"><div class="rangehead"><label for="ed-d-${esc(d.key)}">${esc(d.label)}</label><output id="o-${esc(d.key)}">${it[d.key]}</output></div><input type="range" min="0" max="100" id="ed-d-${esc(d.key)}" data-dim="${esc(d.key)}" value="${it[d.key]}"></div>`).join('')}
-    <div class="field"><span style="font-size:14px;font-weight:600">How sure are we?</span><div class="seg" role="group" aria-label="Confidence">${Object.entries(CONF).map(([k, l]) => `<button type="button" data-conf="${k}" aria-pressed="${it.confidence === k}">${l}</button>`).join('')}</div></div>
+    <div class="field" data-tip="How sure is the team about this placement? Low-confidence bubbles get a dashed ring, and the Versions tab checks whether those were the ones that moved."><span style="font-size:14px;font-weight:600">How sure are we?</span><div class="seg" role="group" aria-label="Confidence">${Object.entries(CONF).map(([k, l]) => `<button type="button" data-conf="${k}" aria-pressed="${it.confidence === k}">${l}</button>`).join('')}</div></div>
     <div class="quad"><b>${esc(qn[q])}</b>${esc(advice)}</div>
     <div class="field"><label for="ed-notes">Notes and evidence</label><textarea id="ed-notes" rows="4" placeholder="What is this placement based on?">${esc(it.notes || '')}</textarea></div>
-    <button type="button" class="btn del" data-act="delete">${confirmKey === 'del:' + it.id ? 'Click again to remove' : 'Remove from map'}</button>
-    <button type="button" class="btn quiet" data-act="deselect">Done</button>`;
+    <button type="button" class="btn del" data-act="delete" data-tip="Take this stakeholder off the map. Undo brings them back.">${confirmKey === 'del:' + it.id ? 'Click again to remove' : 'Remove from map'}</button>
+    <button type="button" class="btn quiet" data-act="deselect" data-tip="Close the editor and go back to the overview.">Done</button>`;
 }
 
 /* versions */
@@ -345,9 +371,9 @@ function renderVersions() {
   const head = an.added.length || an.stance.length || an.moves.some(m => m.d >= 8)
     ? `Since “${esc(A.label)}”, ${plural(an.added.length, 'stakeholder')} joined the map and ${plural(an.stance.length, 'stance')} changed`
     : `No real change between “${esc(A.label)}” and “${esc(B.label)}”`;
-  v.innerHTML = `<div class="vtop"><h2>${head}</h2><button type="button" class="btn pri" data-act="version">Save the map as a new version</button></div>
-    <div class="timeline" role="group" aria-label="Versions">${all.map((x, k) => { const d = 44 + 44 * (x.items.length / maxN); const c = PALETTE[k % PALETTE.length];
-      return `<button type="button" class="tv${x.id === UI.vA ? ' a' : ''}${x.id === UI.vB ? ' b' : ''}" data-va="${esc(x.id)}" aria-label="Compare from ${esc(x.label)}"><span class="bw"><span class="bub" style="width:${d}px;height:${d}px;background:${c};color:${textOn(c)}"><i>${x.items.length}</i></span></span><b>${esc(x.label)}</b><small>${x.id === 'now' ? 'current map' : fmtDate(x.at)}</small></button>`; }).join('')}</div>
+  v.innerHTML = `<div class="vtop"><h2>${head}</h2><button type="button" class="btn pri" data-act="version" data-tip="Take a dated snapshot of the map as it is now.">Save the map as a new version</button></div>
+    <div class="timeline" role="group" aria-label="Versions">${all.map((x, k) => { const d = 34 + 38 * (x.items.length / maxN); const c = PALETTE[k % PALETTE.length];
+      return `<button type="button" class="tv${x.id === UI.vA ? ' a' : ''}${x.id === UI.vB ? ' b' : ''}" data-va="${esc(x.id)}" aria-label="Compare from ${esc(x.label)}" data-tip="Compare from this version to the one in the To box."><span class="bw"><span class="bub" style="width:${d}px;height:${d}px;background:${c};color:${textOn(c)}"><i>${x.items.length}</i></span></span><b>${esc(x.label)}</b><small>${x.id === 'now' ? 'current map' : fmtDate(x.at)}</small></button>`; }).join('')}</div>
     <div class="vsel"><div class="ctl"><label for="v-a">From</label><select id="v-a">${all.map(x => opt(x.id, x.label, UI.vA)).join('')}</select></div>
       <div class="ctl"><label for="v-b">To</label><select id="v-b">${all.map(x => opt(x.id, x.label, UI.vB)).join('')}</select></div>
       <span class="mute" style="font-size:14px">Bubble size shows how many stakeholders were mapped. Click one to compare from it.</span></div>
@@ -356,13 +382,13 @@ function renderVersions() {
       <div class="fig"><b>${Math.round(an.avgMove)}</b><span>average move (points)</span></div></div>
     <div class="vgrid">
       <section class="card"><h3>What this says about the mapping process</h3>${an.ins.length ? `<ul>${an.ins.map(([t, d]) => `<li class="insight"><b>${esc(t)}</b><p>${esc(d)}</p></li>`).join('')}</ul>` : '<p class="mute">Nothing stands out between these two versions.</p>'}
-        <button type="button" class="btn" data-act="narrative" style="margin-top:12px">${aBusy === 'narrative' ? '<span class="spin"></span>Writing…' : 'Write it up as a paragraph'}</button>
+        <button type="button" class="btn" data-act="narrative" style="margin-top:12px" data-tip="Turn this analysis into a short paragraph for a report or a team update.">${aBusy === 'narrative' ? '<span class="spin"></span>Writing…' : 'Write it up as a paragraph'}</button>
         ${narrative ? `<p class="narr">${narrative.example ? '<span class="tag ex">Written from the figures, not by Claude</span> ' : '<span class="tag">Claude</span> '}${esc(narrative.text)}</p>` : ''}</section>
       <section class="card"><h3>Biggest moves on ${esc(dimLabel(UI.y).toLowerCase())} and ${esc(dimLabel(UI.x).toLowerCase())}</h3>${an.moves.filter(m => m.d >= 3).length ? `<ul>${an.moves.filter(m => m.d >= 3).slice(0, 6).map(m => `<li class="mv"><span>${esc(m.i.name)}</span><span class="arrow">${dimLabel(UI.y)} ${m.a[UI.y]}→${m.i[UI.y]} · ${dimLabel(UI.x)} ${m.a[UI.x]}→${m.i[UI.x]}</span></li>`).join('')}</ul>` : '<p class="mute">No stakeholder moved.</p>'}</section>
       <section class="card"><h3>Added</h3>${an.added.length ? `<ul>${an.added.map(i => `<li class="mv"><span>${esc(i.name)}</span><small>first appears: ${esc(an.firstSeen(i))}</small></li>`).join('')}</ul>` : '<p class="mute">Nobody new.</p>'}${an.removed.length ? `<p class="mute" style="margin-top:10px">Removed: ${an.removed.map(i => esc(i.name)).join(', ')}</p>` : ''}</section>
       <section class="card"><h3>Stance changes</h3>${an.stance.length ? `<ul>${an.stance.map(s => `<li class="mv"><span>${esc(s.i.name)}</span><span class="arrow">${esc(s.from || '?')} → ${esc(s.to || '?')}</span><small>confidence at the time: ${CONF[s.conf] || 'not set'}</small></li>`).join('')}</ul>` : '<p class="mute">No stance changed.</p>'}</section>
     </div>
-    <div class="vacts">${UI.vA !== 'now' ? `<button type="button" class="btn" data-act="showcompare">Show these moves on the map</button><button type="button" class="btn quiet" data-act="restore">${confirmKey === 'restore' ? 'Click again to restore' : `Restore “${esc(A.label)}”`}</button>` : ''}</div>`;
+    <div class="vacts">${UI.vA !== 'now' ? `<button type="button" class="btn" data-act="showcompare" data-tip="Open the map with lines from where each stakeholder was to where they are now.">Show these moves on the map</button><button type="button" class="btn quiet" data-act="restore" data-tip="Put the map back the way it was in this version. The current map is saved as a version first, so nothing is lost.">${confirmKey === 'restore' ? 'Click again to restore' : `Restore “${esc(A.label)}”`}</button>` : ''}</div>`;
 }
 
 /* workshop */
@@ -386,20 +412,20 @@ function renderWorkshop() {
   v.innerHTML = `<div class="wgrid">
     <section><h2>Print labels for the wall</h2><p class="mute" style="margin:0">Each stakeholder becomes a card people can move around a printed ${esc(dimLabel(UI.y).toLowerCase())}–${esc(dimLabel(UI.x).toLowerCase())} poster. Codes on the cards let the photo step read them back in.</p>
       <div class="opts">
-        <div class="ctl" style="max-width:none"><label for="w-size">Card size</label><select id="w-size">${opt('large', 'Large: 8 per A4 page', L.size)}${opt('small', 'Small: 21 per A4 page', L.size)}</select></div>
-        <div class="ctl" style="max-width:none"><label for="w-blank">Blank cards for new names</label><select id="w-blank">${[0,2,4,6,8].map(n => opt(String(n), String(n), String(L.blanks))).join('')}</select></div>
+        <div class="ctl" style="max-width:none" data-tip="Large cards are easier to read across a room; small ones fit more on a page."><label for="w-size">Card size</label><select id="w-size">${opt('large', 'Large: 8 per A4 page', L.size)}${opt('small', 'Small: 21 per A4 page', L.size)}</select></div>
+        <div class="ctl" style="max-width:none" data-tip="Empty cards people can fill in when they think of someone missing."><label for="w-blank">Blank cards for new names</label><select id="w-blank">${[0,2,4,6,8].map(n => opt(String(n), String(n), String(L.blanks))).join('')}</select></div>
         <label class="check"><input type="checkbox" id="w-sector"${L.sector ? ' checked' : ''}>Show ${esc((W.cats[0] || {label:'group'}).label.toLowerCase())}</label>
         <label class="check"><input type="checkbox" id="w-stance"${L.stance ? ' checked' : ''}>Show stance</label>
         <label class="check"><input type="checkbox" id="w-poster"${L.poster ? ' checked' : ''}>Add an A4 wall poster with photo markers</label>
       </div>
-      <button type="button" class="btn pri" data-act="print">Print ${plural(W.items.length + L.blanks, 'card')}${L.poster ? ' and the poster' : ''}</button>
+      <button type="button" class="btn pri" data-act="print" data-tip="Print the cards (and the poster) to cut out and move around in the room.">Print ${plural(W.items.length + L.blanks, 'card')}${L.poster ? ' and the poster' : ''}</button>
       <p class="hint">Cards are coloured by ${esc(catLabel(UI.color).toLowerCase())}, the same as the map. Preview of the first page:</p>
       <div class="prev">${sheetHTML()}</div></section>
     <section><h2>Bring the wall back in</h2><p class="mute" style="margin:0">After the session, photograph the poster straight on with all four corner markers in view. Claude reads where each card ended up and proposes the moves; you choose which to keep.</p>
-      <div class="drop"><label for="w-photo">Photo of the wall</label><input type="file" id="w-photo" accept="image/*">${photo && photo.busy ? '<p><span class="spin"></span>Reading the photo…</p>' : ''}</div>
+      <div class="drop" data-tip="Upload a photo of the wall poster after the session. Claude reads where each card ended up and proposes the moves."><label for="w-photo">Photo of the wall</label><input type="file" id="w-photo" accept="image/*">${photo && photo.busy ? '<p><span class="spin"></span>Reading the photo…</p>' : ''}</div>
       ${props ? `<p>${photo.example ? '<span class="tag ex">Example output</span> ' : ''}${plural(props.length, 'card')} read${photo.note ? `. ${esc(photo.note)}` : ''}</p>
         <div>${props.map((p, k) => `<label class="prop"><input type="checkbox" data-prop="${k}"${p.on ? ' checked' : ''}><span><b>${esc(p.name)}</b><br><span class="mute" style="font-size:14px">${esc(dimLabel(UI.y))} ${p.fy}→${p.ty} · ${esc(dimLabel(UI.x))} ${p.fx}→${p.tx}</span></span><span class="arrow">${p.d} pts</span></label>`).join('')}</div>
-        <button type="button" class="btn pri" data-act="applyphoto">Apply ticked moves and save as a version</button>` : ''}
+        <button type="button" class="btn pri" data-act="applyphoto" data-tip="Move the ticked stakeholders and save the result as a new version.">Apply ticked moves and save as a version</button>` : ''}
       ${aiLive ? '' : '<p class="hint">Claude isn\'t connected on this copy, so the photo step shows an example of what comes back.</p>'}</section></div>`;
 }
 
@@ -491,15 +517,15 @@ function renderDrawer() {
   let body = '';
   if (st) {
     const r = st.res, done = st.done, mark = k => done[k] ? ` done` : '';
-    const btns = (k, label = 'Accept') => done[k] ? `<p class="mute" style="margin:8px 0 0">${done[k] === 'accepted' ? 'Accepted' : 'Dismissed'}</p>` : `<div class="row"><button type="button" class="btn small pri" data-acc="${k}">${label}</button><button type="button" class="btn small" data-dis="${k}">Dismiss</button></div>`;
+    const btns = (k, label = 'Accept') => done[k] ? `<p class="mute" style="margin:8px 0 0">${done[k] === 'accepted' ? 'Accepted' : 'Dismissed'}</p>` : `<div class="row"><button type="button" class="btn small pri" data-acc="${k}" data-tip="Apply this suggestion to the map.">${label}</button><button type="button" class="btn small" data-dis="${k}" data-tip="Ignore it. Dismissals are counted in the Versions analysis.">Dismiss</button></div>`;
     if (aTab === 'scout' || aTab === 'scraper') {
       const list = r.suggestions || r.found || [];
       body = list.length ? list.map((s, k) => `<div class="sug${mark(k)}"><b>${esc(s.name)}</b>${s.existing_code && byCode(s.existing_code) ? ` <span class="tag">already on the map as ${esc(s.existing_code)}</span>` : ''}
         <p>${esc(s.why || s.mention || '')}</p>${s.cats ? `<p class="mute">${esc(Object.values(s.cats).join(' · '))}</p>` : ''}
         ${s.existing_code && byCode(s.existing_code) ? `<div class="row"><button type="button" class="codechip" data-pick="${esc(s.existing_code)}">Show ${esc(s.existing_code)}</button></div>` : btns(k, 'Add to map')}</div>`).join('') : '<p class="mute">Nothing new found.</p>';
-      if (list.some((s, k) => !done[k] && !(s.existing_code && byCode(s.existing_code)))) body = `<button type="button" class="btn small" data-accall>Add all to the map</button>` + body;
+      if (list.some((s, k) => !done[k] && !(s.existing_code && byCode(s.existing_code)))) body = `<button type="button" class="btn small" data-accall data-tip="Add every suggestion below to the map in one go.">Add all to the map</button>` + body;
     } else if (aTab === 'selector') {
-      body = `<div class="sug"><b>${plural(r.invite.length, 'invitee')}</b>${r.note ? `<p class="mute">${esc(r.note)}</p>` : ''}<div class="row"><button type="button" class="btn small pri" data-hl>Highlight them on the map</button></div></div>` +
+      body = `<div class="sug"><b>${plural(r.invite.length, 'invitee')}</b>${r.note ? `<p class="mute">${esc(r.note)}</p>` : ''}<div class="row"><button type="button" class="btn small pri" data-hl data-tip="Fade everyone else on the map so the invite list stands out.">Highlight them on the map</button></div></div>` +
         r.invite.map(x => `<div class="sug"><button type="button" class="codechip" data-pick="${esc(x.code)}">${esc(x.code)}</button> <b>${esc(byCode(x.code).name)}</b><p>${esc(x.why)}</p></div>`).join('');
     } else if (aTab === 'enhancer' || aTab === 'updater') {
       const list = (r.updates || r.moves || []).map(u => ({code:u.code, ch:u.changes || {[u.field]:u.value}, why:u.why}));
@@ -515,9 +541,9 @@ function renderDrawer() {
     : `<div class="field"><label for="a-in">${esc(def.label)}</label>${def.input === 'area' ? `<textarea id="a-in" rows="5" placeholder="${esc(def.ph)}">${esc(aInput[aTab] || '')}</textarea>` : `<input id="a-in" placeholder="${esc(def.ph)}" value="${esc(aInput[aTab] || '')}">`}</div>`;
   d.innerHTML = `<div class="dhead"><h2>Assistants</h2><button type="button" class="btn small" data-close>Close</button></div>
     <p class="mute" style="margin:6px 0 0">The six functions from the agent library, built into the map. They suggest; you decide.</p>
-    <div class="atabs" role="group" aria-label="Assistant">${Object.entries(AS).map(([k, a]) => `<button type="button" data-at="${k}" aria-pressed="${k === aTab}">${a.name}</button>`).join('')}</div>
+    <div class="atabs" role="group" aria-label="Assistant">${Object.entries(AS).map(([k, a]) => `<button type="button" data-at="${k}" aria-pressed="${k === aTab}" data-tip="${esc(a.blurb)}">${a.name}</button>`).join('')}</div>
     <h3 style="font-size:20px">${esc(def.name)}</h3><p style="margin:4px 0 0">${esc(def.blurb)}</p>${inp}
-    <button type="button" class="btn pri" data-run style="margin-top:12px"${aBusy ? ' disabled' : ''}>${aBusy === aTab ? '<span class="spin"></span>Thinking…' : `Run ${esc(def.name)}`}</button>
+    <button type="button" class="btn pri" data-run style="margin-top:12px" data-tip="Run this assistant on the current map. You'll get suggestions to accept or dismiss."${aBusy ? ' disabled' : ''}>${aBusy === aTab ? '<span class="spin"></span>Thinking…' : `Run ${esc(def.name)}`}</button>
     <div class="ares">${body}</div>`;
 }
 function acceptAt(k) {
@@ -679,6 +705,7 @@ document.addEventListener('change', e => {
   if (t.id === 'm-x' || t.id === 'm-y') { const other = t.id === 'm-x' ? 'y' : 'x'; const k = t.id === 'm-x' ? 'x' : 'y'; if (t.value === UI[other]) UI[other] = UI[k]; UI[k] = t.value; render(); return; }
   if (t.id === 'm-c' || t.id === 'g-c') { UI.color = t.value; render(); return; }
   if (t.id === 'm-v') { UI.compare = t.value; render(); return; }
+  if (t.id === 'm-s') { UI.size = t.value; render(); return; }
   if (t.id === 'g-by') { UI.group = t.value; render(); return; }
   if (t.id === 'g-sort') { UI.y = t.value === UI.x ? UI.y : t.value; render(); return; }
   if (t.id === 'v-a' || t.id === 'v-b') { UI[t.id === 'v-a' ? 'vA' : 'vB'] = t.value; narrative = null; render(); return; }
@@ -768,6 +795,28 @@ async function writeNarrative() {
   catch (e) { await sleep(500); narrative = {example:true, text:`Between “${A.label}” and “${B.label}” the map grew from ${A.items.length} to ${B.items.length} stakeholders. ${an.added.length ? `${plural(an.added.length, 'stakeholder')} only appeared later (${an.added.slice(0, 3).map(i => i.name).join(', ')}), which points to a narrow first scouting pass. ` : ''}${an.stance.length ? `${plural(an.stance.length, 'stance assumption')} turned out wrong. ` : ''}${an.moves[0] && an.moves[0].d >= 5 ? `The biggest shift was ${an.moves[0].i.name}. ` : ''}For the next project: scout wider at kick-off, flag confidence on every placement, and record the evidence behind high-power placements.`}; }
   aBusy = null; renderVersions();
 }
+
+/* ---------- tooltips: hover or keyboard focus on anything with data-tip ---------- */
+const tip = document.createElement('div'); tip.className = 'tip'; tip.id = 'tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
+let tipT = null, tipEl = null;
+function showTip(el) {
+  const text = el.dataset.tip; if (!text) return;
+  tipEl = el; tip.textContent = text; tip.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  let y = r.bottom + 8; if (y + th > innerHeight - 8) y = r.top - th - 8;
+  tip.style.left = clamp(r.left + r.width / 2 - tw / 2, 8, innerWidth - tw - 8) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+}
+function hideTip() { clearTimeout(tipT); if (tipEl) tipEl.removeAttribute('aria-describedby'); tipEl = null; tip.classList.remove('on'); }
+document.addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch' || drag || gdrag) return;
+  const el = e.target.closest('[data-tip]'); if (el === tipEl) return;
+  hideTip(); if (el) tipT = setTimeout(() => showTip(el), 300);
+});
+document.addEventListener('pointerout', e => { const el = e.target.closest('[data-tip]'); if (el && !el.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el && e.target.matches(':focus-visible')) showTip(el); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('pointerdown', hideTip, true);
+addEventListener('scroll', hideTip, true);
 
 boot();
 })();

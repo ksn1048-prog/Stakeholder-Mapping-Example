@@ -4,46 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Stakeholder Sandbox</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="hero">
-  <svg class="orbits" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-    <circle cx="300" cy="40" r="58" fill="#0FB5AE"/>
-    <circle cx="372" cy="128" r="34" fill="#FDB633"/>
-    <circle cx="236" cy="150" r="20" fill="#F6A4B7"/>
-    <circle cx="352" cy="22" r="10" fill="#FF6E47"/>
-    <circle cx="196" cy="70" r="7" fill="#ffffff"/>
-  </svg>
-  <div class="hero-in">
-    <p class="kicker">Stakeholder sandbox</p>
-    <h1 id="proj">Loading…</h1>
-    <p class="sync" id="sync" role="status">Connecting…</p>
+<header class="masthead">
+  <div class="mast-in">
+    <span class="wordmark">Stakeholder sandbox</span>
+    <span class="mast-note">Policy engagement demo</span>
   </div>
 </header>
 
+<section class="titlebar">
+  <h1 id="proj">Loading…</h1>
+  <p class="topline"><span class="sync" id="sync" role="status" tabindex="0" data-tip="Whether changes are shared live with everyone who has the link, or only saved in this browser.">Connecting…</span><span class="samplenote" id="samplenote" hidden>Sample project: every stakeholder is fictional</span></p>
+</section>
+
 <nav class="bar" aria-label="Sandbox">
   <div class="tabs" role="tablist" id="tabs">
-    <button type="button" role="tab" data-tab="map">Map</button>
-    <button type="button" role="tab" data-tab="groups">By group</button>
-    <button type="button" role="tab" data-tab="list">List</button>
-    <button type="button" role="tab" data-tab="versions">Versions</button>
-    <button type="button" role="tab" data-tab="workshop">Workshop</button>
+    <button type="button" role="tab" data-tab="map" data-tip="Plot stakeholders on any two dimensions. Drag a bubble to update where they sit.">Map</button>
+    <button type="button" role="tab" data-tab="groups" data-tip="See stakeholders in columns by sector, stance or any category. Drag between columns to reclassify.">By group</button>
+    <button type="button" role="tab" data-tab="list" data-tip="The table behind the map. Click a row to edit it, or a heading to sort.">List</button>
+    <button type="button" role="tab" data-tab="versions" data-tip="Compare dated snapshots of the map, and see what the changes say about your mapping process.">Versions</button>
+    <button type="button" role="tab" data-tab="workshop" data-tip="Print cards and a wall poster for an in-person session, then photograph the wall to bring the results back in.">Workshop</button>
   </div>
   <div class="acts">
-    <button type="button" class="btn" id="act-add">Add stakeholder</button>
-    <button type="button" class="btn" id="act-import">Import spreadsheet</button>
-    <button type="button" class="btn" id="act-export">Export</button>
-    <button type="button" class="btn" id="act-version">Save version</button>
-    <button type="button" class="btn" id="act-undo">Undo</button>
-    <button type="button" class="btn pri" id="act-ai">Assistants</button>
+    <button type="button" class="tb" id="act-import" data-tip="Upload an Excel or CSV list of stakeholders and it gets mapped automatically. You choose what each column means.">Import</button>
+    <button type="button" class="tb" id="act-export" data-tip="Download the map as an Excel file, with one sheet per saved version.">Export</button>
+    <button type="button" class="tb" id="act-version" data-tip="Take a dated snapshot of the map, so you can compare how it changed over the project.">Save version</button>
+    <button type="button" class="tb" id="act-undo" data-tip="Reverse your last change.">Undo</button>
+    <button type="button" class="btn" id="act-add" data-tip="Add someone new in the middle of the map, then name them and drag them into place.">Add stakeholder</button>
+    <button type="button" class="btn pri" id="act-ai" data-tip="AI helpers that suggest missing stakeholders, invite lists, updates and challenges to the map. Nothing changes until you accept.">Assistants</button>
   </div>
 </nav>
-
-<p class="samplenote" id="samplenote" hidden>Sample project: every stakeholder here is fictional. Import your own spreadsheet to replace it.</p>
 
 <main class="main" id="main">
   <section class="view" id="view" aria-live="off"></section>
@@ -51,7 +43,7 @@
 </main>
 
 <footer class="foot">
-  <p>Built with Claude from a plain-English description. <button type="button" class="linkbtn" id="act-reset">Reset to the sample project</button></p>
+  <p>A demo built with Claude from a plain-English description. Not an official university tool. <button type="button" class="linkbtn" id="act-reset" data-tip="Replace everything with the fictional sample project. Undo brings your map back.">Reset to the sample project</button></p>
 </footer>
 
 <aside class="drawer" id="drawer" hidden aria-label="Assistants">
