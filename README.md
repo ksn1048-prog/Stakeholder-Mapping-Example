@@ -11,7 +11,7 @@ A shared, interactive stakeholder map for policy engagement work. You can:
 
 Everyone who opens the link sees the same map, and changes appear for others within a few seconds.
 
-The sample project and all its stakeholders are fictional.
+The sample project (wind turbine blade recycling) and all its stakeholders are fictional.
 
 ## Deploy on Vercel
 

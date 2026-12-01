@@ -17,30 +17,32 @@ const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^
 const num = v => Math.round(clamp(Number(v) || 0, 0, 100));
 const plural = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 
-const PALETTE = ['#993BFF','#361A54','#FFCA36','#AC145A','#BA82FF','#0097A9','#EA7600','#8F993E','#6B6478','#E59577'];
+const PALETTE = ['#c2b5ff','#a9daff','#97edaa','#ffc5cd','#fff2a5','#d2d5ff','#ffd6a5','#b8f0e0','#e4e1d8','#f3c4ff'];
 const STANCE_ORDER = ['Supportive','Neutral','Opposed','Unknown'];
-const STANCE_COL = {Supportive:'#993BFF', Neutral:'#FFCA36', Opposed:'#AC145A', Unknown:'#C9C0D6'};
+const STANCE_COL = {Supportive:'#97edaa', Neutral:'#fff2a5', Opposed:'#ffc5cd', Unknown:'#d2d5ff'};
+const tilt = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return ((Math.abs(h) % 9) - 4) * 1.1; };
 const CONF = {low:'Low', med:'Medium', high:'High'};
 const textOn = hex => { const h = hex.replace('#',''); const [r,g,b] = [0,2,4].map(i => parseInt(h.substr(i,2),16)/255).map(c => c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4); return (0.2126*r + 0.7152*g + 0.0722*b) > 0.4 ? '#0b0b1f' : '#ffffff'; };
 
 /* ---------- sample project (fictional) ---------- */
+const SEED_VERSION = 2;
 const SEED_ITEMS = [
-  ['A1','Packaging policy team','Government','Supportive',88,90,70,'high','Policy owner. Wants evidence on refill hygiene and costs before the next consultation.',0],
-  ['A2','Treasury spending team','Government','Neutral',92,22,30,'med','Only engages when costs to business or households are on the table.',0],
+  ['A1','Industrial strategy team','Government','Supportive',88,90,75,'high','Policy owner for the clean energy industries plan. Wants evidence on UK recycling capacity and jobs.',0],
+  ['A2','Treasury spending team','Government','Neutral',92,22,30,'med','Engages when public money or tax reliefs are on the table.',0],
   ['A3','Environment regulator','Regulator','Neutral',74,48,60,'low','',0],
-  ['A4','Competition regulator','Regulator','Unknown',70,18,40,'low','',1],
-  ['A5','Environment select committee','Parliament','Supportive',64,70,85,'med','Ran an inquiry on plastic waste; clerks keen on written evidence.',0],
-  ['A6','Parliamentary research service','Parliament','Neutral',30,36,95,'high','Briefing note on reuse systems planned for spring.',0],
-  ['A7','Packaging trade association','Industry','Opposed',56,88,25,'med','Opposes reuse targets; strong media presence.',0],
-  ['A8','Large supermarket group','Industry','Neutral',84,64,40,'low','',0],
-  ['A9','Refill start-up network','Industry','Supportive',20,90,70,'high','Could host site visits for officials.',1],
-  ['A10','Consumer rights charity','Civil society','Neutral',40,58,60,'med','Worried about price impacts on low-income households.',0],
+  ['A4','Offshore energy regulator','Regulator','Unknown',70,18,40,'low','',1],
+  ['A5','Business and trade select committee','Parliament','Supportive',64,70,85,'med','Inquiry on critical industries; clerks welcome written evidence.',0],
+  ['A6','Parliamentary research service','Parliament','Neutral',30,36,95,'high','Briefing on end-of-life wind assets planned for spring.',0],
+  ['A7','Wind industry trade association','Industry','Opposed',56,88,35,'med','Opposes mandatory recycling quotas; prefers voluntary commitments.',0],
+  ['A8','Turbine manufacturer','Industry','Neutral',84,64,45,'low','',0],
+  ['A9','Composite recycling start-ups','Industry','Supportive',20,90,70,'high','Could host site visits. Need certainty that someone will buy recycled material.',1],
+  ['A10','Cement and construction sector body','Industry','Neutral',40,58,40,'med','Potential buyer of recycled blade material for cement kilns.',0],
   ['A11','Environmental NGO coalition','Civil society','Supportive',40,93,65,'high','',0],
-  ['A12','Disability rights group','Civil society','Unknown',16,42,55,'low','Raised the accessibility of refill stations at the policy workshop.',2],
-  ['A13','Council waste officers network','Local government','Supportive',30,76,75,'high','',0],
-  ['A14','Combined authority net zero lead','Local government','Neutral',50,55,60,'med','',2],
-  ['A15','Materials science research group','Research','Supportive',14,66,92,'high','Partner lab: lifecycle data on reusable containers.',0],
-  ['A16',"Small retailers' federation",'Industry','Opposed',44,75,30,'low','Concerned about space and staff time for refill points.',2]
+  ['A12','Coastal community groups','Civil society','Unknown',16,42,55,'low','Raised local jobs and landfill worries at the policy workshop.',2],
+  ['A13','Regional growth partnership (North East)','Local and devolved','Supportive',30,76,75,'high','Wants recycling plants built in the region.',0],
+  ['A14','Devolved government energy leads','Local and devolved','Neutral',50,55,60,'med','',2],
+  ['A15','Composites research centre','Research','Supportive',14,66,92,'high','Partner lab: data on pyrolysis and solvolysis yields.',0],
+  ['A16','Ports and decommissioning operators','Industry','Opposed',44,75,30,'low','Blades come ashore at ports; worried about storage space and handling costs.',2]
 ];
 const PAST = {
   A2:{0:{interest:10},1:{interest:10}}, A3:{0:{interest:30}}, A5:{0:{power:50},1:{power:50}},
@@ -52,11 +54,11 @@ function seed() {
   const items = SEED_ITEMS.map(r => ({id:'i'+r[0], code:r[0], name:r[1], sector:r[2], stance:r[3], power:r[4], interest:r[5], appetite:r[6], confidence:r[7], notes:r[8], addedAt:VERS[r[9]][1]}));
   const versions = VERS.map(([label, at], k) => ({id:'v'+k, label, at,
     items: items.filter((it, i) => SEED_ITEMS[i][9] <= k).map(it => Object.assign(clone(it), (PAST[it.code] || {})[k] || {}))}));
-  return {schema:1, sample:true, project:'Reusable packaging evidence project',
+  return {schema:1, sample:true, seedVersion:SEED_VERSION, project:'Wind turbine blade recycling evidence project',
     dims:[{key:'power',label:'Power'},{key:'interest',label:'Interest'},{key:'appetite',label:'Evidence appetite'}],
     cats:[{key:'sector',label:'Sector'},{key:'stance',label:'Stance'}],
     items, versions, nextCode:17,
-    log:[{at:'2026-06-02T09:00:00Z',kind:'accepted',who:'Scout',detail:'Refill start-up network'},{at:'2026-06-02T09:00:00Z',kind:'dismissed',who:'Scout',detail:'Packaging machinery makers'},{at:'2026-09-15T09:00:00Z',kind:'accepted',who:'Red team',detail:'Small retailers missing'}]};
+    log:[{at:'2026-06-02T09:00:00Z',kind:'accepted',who:'Scout',detail:'Composite recycling start-ups'},{at:'2026-06-02T09:00:00Z',kind:'dismissed',who:'Scout',detail:'Blade transport firms'},{at:'2026-09-15T09:00:00Z',kind:'accepted',who:'Red team',detail:'Ports missing'}]};
 }
 
 /* ---------- state ---------- */
@@ -120,7 +122,9 @@ async function boot() {
     try { W = JSON.parse(localStorage.getItem(LOCALKEY) || 'null'); } catch (err) { W = null; }
     if (!W) W = seed();
   }
+  if (W.sample && (W.seedVersion || 1) < SEED_VERSION) { W = seed(); fixView(); await saveNow(); }
   fixView();
+  const td = $('#today'); if (td) td.textContent = new Date().toLocaleDateString('en-GB', {day:'numeric', month:'long', year:'numeric'});
   try { const r = await fetch('/api/ai', {cache:'no-store'}); if (r.ok && isJSON(r)) aiLive = !!(await r.json()).enabled; } catch (e) {}
   render();
   setInterval(poll, 5000);
@@ -192,9 +196,9 @@ function renderMap() {
     v.innerHTML = `<div class="mapbar">
       <div class="ctl" data-tip="Choose what the horizontal axis measures."><label for="m-x">Across</label><select id="m-x"></select></div>
       <div class="ctl" data-tip="Choose what the vertical axis measures."><label for="m-y">Up</label><select id="m-y"></select></div>
-      <div class="ctl" data-tip="Colour the bubbles by sector, stance or any other category."><label for="m-c">Colour by</label><select id="m-c"></select></div>
+      <div class="ctl" data-tip="Colour the sticky notes by sector, stance or any other category."><label for="m-c">Colour by</label><select id="m-c"></select></div>
       <div class="ctl" data-tip="Show where each stakeholder sat in an earlier version, with a line to where they are now."><label for="m-v">Compare with</label><select id="m-v"></select></div>
-      <div class="ctl" data-tip="Make bubbles bigger or smaller by a third dimension, or keep them all the same."><label for="m-s">Size</label><select id="m-s"></select></div>
+      <div class="ctl" data-tip="Make sticky notes bigger or smaller by a third dimension, or keep them all the same."><label for="m-s">Size</label><select id="m-s"></select></div>
       <button type="button" class="tb" id="m-dim" data-tip="Create a new score (e.g. support, urgency) or category (e.g. region) to map and colour by.">Add a dimension</button></div>
       <div class="hlbar" id="hlbar" hidden></div>
       <div class="qrow"><span id="q-tl"></span><span id="q-tr"></span></div>
@@ -217,7 +221,7 @@ function renderMap() {
     if (!el) { el = document.createElement('div'); el.className = 'pill'; el.dataset.id = it.id; el.tabIndex = 0; el.setAttribute('role', 'listitem'); el.innerHTML = '<span class="b"></span><span class="t"></span>'; pills.appendChild(el); }
     have.delete(it.id);
     const c = colorOf(UI.color, it[UI.color]);
-    el.lastChild.textContent = it.name; el.firstChild.style.background = c;
+    el.lastChild.textContent = it.name; el.firstChild.style.setProperty('--c', c); el.firstChild.style.setProperty('--r', tilt(it.id) + 'deg');
     el.classList.toggle('low', it.confidence === 'low');
     el.classList.toggle('sel', it.id === UI.sel);
     el.classList.toggle('dim', !!UI.highlight && !UI.highlight.includes(it.code));
@@ -228,7 +232,7 @@ function renderMap() {
   $('#ghosts').innerHTML = base ? base.items.filter(b => byId(b.id)).map(b => `<span class="ghost${b.id === UI.sel ? ' on' : ''}" data-g="${esc(b.id)}"></span>`).join('') : '';
   const vals = catValues(UI.color);
   $('#legend').innerHTML = vals.map(val => `<span class="lg"><i style="background:${colorOf(UI.color, val)}"></i>${esc(val)}</span>`).join('') +
-    `<span class="lg"><i class="dash"></i>Low confidence</span>` + (base ? `<span class="lg"><i class="hollow"></i>Position at “${esc(base.label)}”</span>` : '') + (UI.size ? `<span class="lg">Bubble size: ${esc(dimLabel(UI.size).toLowerCase())}</span>` : '') + `<span class="lg" id="hidnote" hidden>Some labels are hidden so they don't overlap: tap a bubble to see who it is</span>`;
+    `<span class="lg"><i class="dash"></i>Low confidence</span>` + (base ? `<span class="lg"><i class="hollow"></i>Position at “${esc(base.label)}”</span>` : '') + (UI.size ? `<span class="lg">Note size: ${esc(dimLabel(UI.size).toLowerCase())}</span>` : '') + `<span class="lg" id="hidnote" hidden>Some labels are hidden so they don't overlap: tap a sticky note to see who it is</span>`;
   layoutPills();
 }
 const diam = it => UI.size ? Math.round(12 + (Number(it[UI.size]) || 0) / 100 * 26) : 18;
@@ -259,7 +263,7 @@ function layoutPills() {
       if (sc < bestS) { bestS = sc; best = [dx, dy, bx, al]; if (sc === 0) break; }
     }
     t.style.transform = `translate(${best[0]}px,${best[1]}px)`; t.style.textAlign = best[3];
-    const hide = bestS > 0.2 * w * h && o.it.id !== UI.sel;
+    const hide = bestS > (Wd < 560 ? 0.02 : 0.12) * w * h && o.it.id !== UI.sel;
     t.style.visibility = hide ? 'hidden' : ''; if (hide) hidden++; else boxes.push(best[2]);
   }
   const hn = $('#hidnote'); if (hn) hn.hidden = !hidden;
@@ -285,7 +289,7 @@ function renderGroups() {
     <div class="cols" id="cols">${vals.map(val => {
       const items = W.items.filter(i => (i[g] || 'Unassigned') === val).sort((a, b) => b[sk] - a[sk]);
       return `<section class="col" data-val="${esc(val)}"><h3><span class="dot" style="background:${colorOf(g, val)}"></span>${esc(val)}<b>${items.length}</b></h3>
-        <div class="colbody">${items.map(i => { const c = colorOf(UI.color, i[UI.color]); return `<div class="gpill${i.confidence === 'low' ? ' low' : ''}${i.id === UI.sel ? ' sel' : ''}" tabindex="0" data-id="${esc(i.id)}"><span class="gb" style="background:${c}"></span><span class="gn">${esc(i.name)}</span><span class="gv">${i[sk]}</span></div>`; }).join('')}</div></section>`;
+        <div class="colbody">${items.map(i => { const c = colorOf(UI.color, i[UI.color]); return `<div class="gpill${i.confidence === 'low' ? ' low' : ''}${i.id === UI.sel ? ' sel' : ''}" tabindex="0" data-id="${esc(i.id)}" style="--c:${c};--r:${tilt(i.id)}deg"><span class="gn">${esc(i.name)}</span><span class="gv">${i[sk]}</span></div>`; }).join('')}</div></section>`;
     }).join('')}</div>
     <p class="hint">Drag a stakeholder into another column to reclassify it. The number is its ${esc(dimLabel(sk).toLowerCase())} score.</p>`;
 }
@@ -331,7 +335,7 @@ function renderPanel() {
     <label for="ed-name" class="sr" hidden>Name</label><input id="ed-name" class="namein" value="${esc(it.name)}" aria-label="Name">
     ${W.cats.map(c => `<div class="field"><label for="ed-c-${esc(c.key)}">${esc(c.label)}</label><input id="ed-c-${esc(c.key)}" data-cat="${esc(c.key)}" list="dl-${esc(c.key)}" value="${esc(it[c.key] || '')}"><datalist id="dl-${esc(c.key)}">${catValues(c.key).map(v => `<option value="${esc(v)}">`).join('')}</datalist></div>`).join('')}
     ${W.dims.map(d => `<div class="field"><div class="rangehead"><label for="ed-d-${esc(d.key)}">${esc(d.label)}</label><output id="o-${esc(d.key)}">${it[d.key]}</output></div><input type="range" min="0" max="100" id="ed-d-${esc(d.key)}" data-dim="${esc(d.key)}" value="${it[d.key]}"></div>`).join('')}
-    <div class="field" data-tip="How sure is the team about this placement? Low-confidence bubbles get a dashed ring, and the Versions tab checks whether those were the ones that moved."><span style="font-size:14px;font-weight:600">How sure are we?</span><div class="seg" role="group" aria-label="Confidence">${Object.entries(CONF).map(([k, l]) => `<button type="button" data-conf="${k}" aria-pressed="${it.confidence === k}">${l}</button>`).join('')}</div></div>
+    <div class="field" data-tip="How sure is the team about this placement? Low-confidence sticky notes get a dashed outline, and the Versions tab checks whether those were the ones that moved."><span style="font-size:14px;font-weight:600">How sure are we?</span><div class="seg" role="group" aria-label="Confidence">${Object.entries(CONF).map(([k, l]) => `<button type="button" data-conf="${k}" aria-pressed="${it.confidence === k}">${l}</button>`).join('')}</div></div>
     <div class="quad"><b>${esc(qn[q])}</b>${esc(advice)}</div>
     <div class="field"><label for="ed-notes">Notes and evidence</label><textarea id="ed-notes" rows="4" placeholder="What is this placement based on?">${esc(it.notes || '')}</textarea></div>
     <button type="button" class="btn del" data-act="delete" data-tip="Take this stakeholder off the map. Undo brings them back.">${confirmKey === 'del:' + it.id ? 'Click again to remove' : 'Remove from map'}</button>
@@ -371,17 +375,17 @@ function renderVersions() {
   const head = an.added.length || an.stance.length || an.moves.some(m => m.d >= 8)
     ? `Since “${esc(A.label)}”, ${plural(an.added.length, 'stakeholder')} joined the map and ${plural(an.stance.length, 'stance')} changed`
     : `No real change between “${esc(A.label)}” and “${esc(B.label)}”`;
-  v.innerHTML = `<div class="vtop"><h2>${head}</h2><button type="button" class="btn pri" data-act="version" data-tip="Take a dated snapshot of the map as it is now.">Save the map as a new version</button></div>
+  v.innerHTML = `<div class="vtop"><h2 class="sw">${head}</h2><button type="button" class="btn pri" data-act="version" data-tip="Take a dated snapshot of the map as it is now.">Save the map as a new version</button></div>
     <div class="timeline" role="group" aria-label="Versions">${all.map((x, k) => { const d = 34 + 38 * (x.items.length / maxN); const c = PALETTE[k % PALETTE.length];
-      return `<button type="button" class="tv${x.id === UI.vA ? ' a' : ''}${x.id === UI.vB ? ' b' : ''}" data-va="${esc(x.id)}" aria-label="Compare from ${esc(x.label)}" data-tip="Compare from this version to the one in the To box."><span class="bw"><span class="bub" style="width:${d}px;height:${d}px;background:${c};color:${textOn(c)}"><i>${x.items.length}</i></span></span><b>${esc(x.label)}</b><small>${x.id === 'now' ? 'current map' : fmtDate(x.at)}</small></button>`; }).join('')}</div>
+      return `<button type="button" class="tv${x.id === UI.vA ? ' a' : ''}${x.id === UI.vB ? ' b' : ''}" data-va="${esc(x.id)}" aria-label="Compare from ${esc(x.label)}" data-tip="Compare from this version to the one in the To box."><span class="bw"><span class="bub" style="width:${d}px;height:${d}px;background:${c};--c:${c}"><i>${x.items.length}</i></span></span><b>${esc(x.label)}</b><small>${x.id === 'now' ? 'current map' : fmtDate(x.at)}</small></button>`; }).join('')}</div>
     <div class="vsel"><div class="ctl"><label for="v-a">From</label><select id="v-a">${all.map(x => opt(x.id, x.label, UI.vA)).join('')}</select></div>
       <div class="ctl"><label for="v-b">To</label><select id="v-b">${all.map(x => opt(x.id, x.label, UI.vB)).join('')}</select></div>
-      <span class="mute" style="font-size:14px">Bubble size shows how many stakeholders were mapped. Click one to compare from it.</span></div>
+      <span class="mute" style="font-size:14px">Note size shows how many stakeholders were mapped. Click one to compare from it.</span></div>
     <div class="figs"><div class="fig"><b>${A.items.length} → ${B.items.length}</b><span>stakeholders mapped</span></div>
       <div class="fig"><b>${an.added.length}</b><span>added</span></div><div class="fig"><b>${an.stance.length}</b><span>stance changes</span></div>
       <div class="fig"><b>${Math.round(an.avgMove)}</b><span>average move (points)</span></div></div>
     <div class="vgrid">
-      <section class="card"><h3>What this says about the mapping process</h3>${an.ins.length ? `<ul>${an.ins.map(([t, d]) => `<li class="insight"><b>${esc(t)}</b><p>${esc(d)}</p></li>`).join('')}</ul>` : '<p class="mute">Nothing stands out between these two versions.</p>'}
+      <section class="card"><h3>What this says about the mapping process</h3>${an.ins.length ? `<ul class="ins">${an.ins.map(([t, d]) => `<li class="insight"><b>${esc(t)}</b><p>${esc(d)}</p></li>`).join('')}</ul>` : '<p class="mute">Nothing stands out between these two versions.</p>'}
         <button type="button" class="btn" data-act="narrative" style="margin-top:12px" data-tip="Turn this analysis into a short paragraph for a report or a team update.">${aBusy === 'narrative' ? '<span class="spin"></span>Writing…' : 'Write it up as a paragraph'}</button>
         ${narrative ? `<p class="narr">${narrative.example ? '<span class="tag ex">Written from the figures, not by Claude</span> ' : '<span class="tag">Claude</span> '}${esc(narrative.text)}</p>` : ''}</section>
       <section class="card"><h3>Biggest moves on ${esc(dimLabel(UI.y).toLowerCase())} and ${esc(dimLabel(UI.x).toLowerCase())}</h3>${an.moves.filter(m => m.d >= 3).length ? `<ul>${an.moves.filter(m => m.d >= 3).slice(0, 6).map(m => `<li class="mv"><span>${esc(m.i.name)}</span><span class="arrow">${dimLabel(UI.y)} ${m.a[UI.y]}→${m.i[UI.y]} · ${dimLabel(UI.x)} ${m.a[UI.x]}→${m.i[UI.x]}</span></li>`).join('')}</ul>` : '<p class="mute">No stakeholder moved.</p>'}</section>
@@ -410,7 +414,7 @@ function renderWorkshop() {
   const L = UI.label;
   const props = photo && photo.res ? photo.res : null;
   v.innerHTML = `<div class="wgrid">
-    <section><h2>Print labels for the wall</h2><p class="mute" style="margin:0">Each stakeholder becomes a card people can move around a printed ${esc(dimLabel(UI.y).toLowerCase())}–${esc(dimLabel(UI.x).toLowerCase())} poster. Codes on the cards let the photo step read them back in.</p>
+    <section><h2 class="sw">Print labels for the wall</h2><p class="mute" style="margin:0">Each stakeholder becomes a card people can move around a printed ${esc(dimLabel(UI.y).toLowerCase())}–${esc(dimLabel(UI.x).toLowerCase())} poster. Codes on the cards let the photo step read them back in.</p>
       <div class="opts">
         <div class="ctl" style="max-width:none" data-tip="Large cards are easier to read across a room; small ones fit more on a page."><label for="w-size">Card size</label><select id="w-size">${opt('large', 'Large: 8 per A4 page', L.size)}${opt('small', 'Small: 21 per A4 page', L.size)}</select></div>
         <div class="ctl" style="max-width:none" data-tip="Empty cards people can fill in when they think of someone missing."><label for="w-blank">Blank cards for new names</label><select id="w-blank">${[0,2,4,6,8].map(n => opt(String(n), String(n), String(L.blanks))).join('')}</select></div>
@@ -421,7 +425,7 @@ function renderWorkshop() {
       <button type="button" class="btn pri" data-act="print" data-tip="Print the cards (and the poster) to cut out and move around in the room.">Print ${plural(W.items.length + L.blanks, 'card')}${L.poster ? ' and the poster' : ''}</button>
       <p class="hint">Cards are coloured by ${esc(catLabel(UI.color).toLowerCase())}, the same as the map. Preview of the first page:</p>
       <div class="prev">${sheetHTML()}</div></section>
-    <section><h2>Bring the wall back in</h2><p class="mute" style="margin:0">After the session, photograph the poster straight on with all four corner markers in view. Claude reads where each card ended up and proposes the moves; you choose which to keep.</p>
+    <section><h2 class="sw">Bring the wall back in</h2><p class="mute" style="margin:0">After the session, photograph the poster straight on with all four corner markers in view. Claude reads where each card ended up and proposes the moves; you choose which to keep.</p>
       <div class="drop" data-tip="Upload a photo of the wall poster after the session. Claude reads where each card ended up and proposes the moves."><label for="w-photo">Photo of the wall</label><input type="file" id="w-photo" accept="image/*">${photo && photo.busy ? '<p><span class="spin"></span>Reading the photo…</p>' : ''}</div>
       ${props ? `<p>${photo.example ? '<span class="tag ex">Example output</span> ' : ''}${plural(props.length, 'card')} read${photo.note ? `. ${esc(photo.note)}` : ''}</p>
         <div>${props.map((p, k) => `<label class="prop"><input type="checkbox" data-prop="${k}"${p.on ? ' checked' : ''}><span><b>${esc(p.name)}</b><br><span class="mute" style="font-size:14px">${esc(dimLabel(UI.y))} ${p.fy}→${p.ty} · ${esc(dimLabel(UI.x))} ${p.fx}→${p.tx}</span></span><span class="arrow">${p.d} pts</span></label>`).join('')}</div>
@@ -431,38 +435,38 @@ function renderWorkshop() {
 
 /* ---------- assistants ---------- */
 const AS = {
-  scout:{name:'Scout', blurb:'Finds organisations and roles missing from the map.', input:'text', label:'Anything to focus on? (optional)', ph:'e.g. devolved governments, accessibility'},
-  selector:{name:'Selector', blurb:'Picks who to invite to a specific engagement, and says why.', input:'text', label:'What is the engagement?', ph:'e.g. a roundtable on refill standards for retailers', req:true},
+  scout:{name:'Scout', blurb:'Finds organisations and roles missing from the map.', input:'text', label:'Anything to focus on? (optional)', ph:'e.g. offshore wind, skills and jobs'},
+  selector:{name:'Selector', blurb:'Picks who to invite to a specific engagement, and says why.', input:'text', label:'What is the engagement?', ph:'e.g. a roundtable on building UK blade recycling capacity', req:true},
   enhancer:{name:'Enhancer', blurb:'Fills gaps on thin or low-confidence entries. Changes come back as suggestions.', input:'none'},
   scraper:{name:'Scraper', blurb:'Pulls stakeholders out of a newsletter, article or consultation list you paste in.', input:'area', label:'Paste text', ph:'Paste a newsletter, article or list of consultation respondents', req:true},
-  updater:{name:'Updater', blurb:'Proposes moves on the map from new information, like a reshuffle or a meeting note.', input:'area', label:"What's changed?", ph:'e.g. Spending review announced; the trade association has a new chief executive keen on reuse pilots', req:true},
+  updater:{name:'Updater', blurb:'Proposes moves on the map from new information, like a reshuffle or a meeting note.', input:'area', label:"What's changed?", ph:'e.g. A landfill ban on composite blades is announced; the trade association has a new chief executive keen on recycling pilots', req:true},
   redteam:{name:'Red team', blurb:'Challenges the map: blind spots, wishful stances, placements with no evidence.', input:'none'}
 };
 const EXAMPLES = {
   scout:{suggestions:[
-    {name:'Devolved government packaging leads', cats:{sector:'Government', stance:'Unknown'}, dims:{power:55, interest:60, appetite:60}, why:'Packaging rules can differ across the UK nations, and none of those governments are on the map.', confidence:'low'},
-    {name:'Waste management companies', cats:{sector:'Industry', stance:'Neutral'}, dims:{power:50, interest:75, appetite:45}, why:'They run the collection and washing infrastructure that reuse schemes depend on.', confidence:'med'},
-    {name:'Trading standards officers', cats:{sector:'Local government', stance:'Unknown'}, dims:{power:35, interest:40, appetite:50}, why:'They would enforce refill labelling and hygiene rules locally.', confidence:'low'}]},
+    {name:'Wind farm owners and operators', cats:{sector:'Industry', stance:'Neutral'}, dims:{power:72, interest:55, appetite:45}, why:'They decide when blades come down and who handles them, and none are on the map.', confidence:'med'},
+    {name:'Waste and resources trade body', cats:{sector:'Industry', stance:'Unknown'}, dims:{power:45, interest:65, appetite:50}, why:'Its members handle most composite waste in the UK today.', confidence:'low'},
+    {name:'Skills and apprenticeship bodies', cats:{sector:'Government', stance:'Unknown'}, dims:{power:40, interest:35, appetite:55}, why:'Jobs in new recycling plants depend on a training pipeline.', confidence:'low'}]},
   selector:{invite:[
-    {code:'A1', why:'Owns the policy and needs the evidence first-hand.'},{code:'A16', why:'Retailer concerns about space and staff time need to be heard directly.'},
-    {code:'A9', why:'Can show refill working in practice and balance the trade body.'},{code:'A13', why:'Knows what collection and hygiene look like on the ground.'},
-    {code:'A12', why:'Accessibility came up late; bring it in early this time.'}], note:'Left out Treasury: low interest in operational detail, better reached with a short cost note.'},
+    {code:'A1', why:'Owns the industrial strategy and needs the evidence first-hand.'},{code:'A9', why:'Can show what the technology does today and what it needs to scale.'},
+    {code:'A10', why:'A likely buyer of recycled material. Without buyers the plants don\'t stack up.'},{code:'A16', why:'Ports\' space and handling concerns need to be heard directly.'},
+    {code:'A12', why:'Local jobs and landfill worries came up late; bring them in early this time.'}], note:'Left out Treasury: low interest in technical detail, better reached with a short cost note.'},
   enhancer:{updates:[
-    {code:'A4', field:'notes', value:'Remit covers schemes that could change competition between large and small retailers.', why:'The entry has no notes despite a high power score.'},
-    {code:'A8', field:'appetite', value:55, why:'Large retailers usually publish sustainability reports that cite research.'},
+    {code:'A4', field:'notes', value:'Licenses offshore decommissioning, so it shapes when and how blades come ashore.', why:'The entry has no notes despite a high power score.'},
+    {code:'A8', field:'appetite', value:55, why:'Large manufacturers usually publish lifecycle studies that cite research.'},
     {code:'A3', field:'confidence', value:'med', why:'Its placement has held steady across two versions.'}]},
   scraper:{found:[
-    {name:'Refill standards working group', cats:{sector:'Industry', stance:'Unknown'}, dims:{power:40, interest:85, appetite:60}, mention:'Convened to agree hygiene standards for refill stations.'},
-    {name:'Packaging trade association', existing_code:'A7', mention:'Quoted criticising the reuse targets.'},
-    {name:'Behavioural insights unit', cats:{sector:'Government', stance:'Neutral'}, dims:{power:45, interest:50, appetite:90}, mention:'Running a trial on refill uptake in supermarkets.'}]},
+    {name:'Blade recycling working group', cats:{sector:'Industry', stance:'Unknown'}, dims:{power:40, interest:85, appetite:60}, mention:'Set up by industry to agree standards for recycled composite material.'},
+    {name:'Wind industry trade association', existing_code:'A7', mention:'Quoted opposing mandatory recycling quotas.'},
+    {name:'Innovation funding agency', cats:{sector:'Government', stance:'Neutral'}, dims:{power:60, interest:60, appetite:85}, mention:'Running a funding competition for composite recycling pilots.'}]},
   updater:{moves:[
-    {code:'A2', changes:{interest:45}, why:'A spending review puts the costs of the scheme on their desk.'},
-    {code:'A7', changes:{stance:'Neutral'}, why:'A new chief executive keen on reuse pilots softens the opposition, though it is early.'}]},
+    {code:'A2', changes:{interest:45}, why:'A landfill ban creates costs that need funding decisions.'},
+    {code:'A7', changes:{stance:'Neutral'}, why:'A new chief executive keen on recycling pilots softens the opposition, though it is early.'}]},
   redteam:{flags:[
-    {severity:'high', title:'Nobody from the devolved nations', detail:'If rules differ across the UK, the map has a large blind spot.', codes:[]},
-    {severity:'medium', title:'Industry is mapped as one bloc', detail:'Supermarkets, start-ups, small retailers and the trade body want different things. Worth splitting the engagement plan.', codes:['A7','A8','A9','A16']},
-    {severity:'medium', title:'High-power placements with thin evidence', detail:'Treasury and the competition regulator sit high on power with low or medium confidence and no recent contact noted.', codes:['A2','A4']},
-    {severity:'low', title:'Research is all supportive', detail:'Only one research group is mapped, and it is a partner. Critical voices from academia are missing.', codes:['A15']}]},
+    {severity:'high', title:'Nobody who owns the turbines', detail:'Wind farm owners decide when blades come down and who handles them. They are missing from the map.', codes:[]},
+    {severity:'medium', title:'Industry is mapped as one bloc', detail:'Manufacturers, start-ups, buyers of recycled material and ports want different things. Worth splitting the engagement plan.', codes:['A7','A8','A9','A10','A16']},
+    {severity:'medium', title:'High-power placements with thin evidence', detail:'Treasury and the offshore regulator sit high on power with low or medium confidence and no recent contact noted.', codes:['A2','A4']},
+    {severity:'low', title:'Research is all supportive', detail:'Only one research group is mapped, and it is a partner. Sceptical voices on the economics of recycling are missing.', codes:['A15']}]},
   photo:{placements:[{code:'A3', x:62, y:80},{code:'A12', x:56, y:30},{code:'A14', x:60, y:62},{code:'A16', x:70, y:56}], note:'All four corner markers found'}
 };
 const inMapCodes = arr => (arr || []).filter(x => x && x.code && byCode(x.code));
@@ -539,7 +543,7 @@ function renderDrawer() {
   }
   const inp = def.input === 'none' ? `<p class="mute" style="font-size:14px">${aTab === 'enhancer' ? (UI.sel && byId(UI.sel) ? `Works on the selected stakeholder: ${esc(byId(UI.sel).name)}.` : 'Works on low-confidence entries and entries with no notes.') : 'Works on the whole map.'}</p>`
     : `<div class="field"><label for="a-in">${esc(def.label)}</label>${def.input === 'area' ? `<textarea id="a-in" rows="5" placeholder="${esc(def.ph)}">${esc(aInput[aTab] || '')}</textarea>` : `<input id="a-in" placeholder="${esc(def.ph)}" value="${esc(aInput[aTab] || '')}">`}</div>`;
-  d.innerHTML = `<div class="dhead"><h2>Assistants</h2><button type="button" class="btn small" data-close>Close</button></div>
+  d.innerHTML = `<div class="dhead"><h2 class="sw">Assistants</h2><button type="button" class="btn small" data-close>Close</button></div>
     <p class="mute" style="margin:6px 0 0">The six functions from the agent library, built into the map. They suggest; you decide.</p>
     <div class="atabs" role="group" aria-label="Assistant">${Object.entries(AS).map(([k, a]) => `<button type="button" data-at="${k}" aria-pressed="${k === aTab}" data-tip="${esc(a.blurb)}">${a.name}</button>`).join('')}</div>
     <h3 style="font-size:20px">${esc(def.name)}</h3><p style="margin:4px 0 0">${esc(def.blurb)}</p>${inp}
