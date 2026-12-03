@@ -11,6 +11,8 @@ const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['post', 'sort', 'vote', 'results'];
 const COLORS = ['#fff2a5', '#a9daff', '#97edaa', '#ffc5cd', '#c2b5ff', '#ffd6a5'];
 const MAX_NOTES = 400, MAX_PER_PERSON = 40, MAX_THEMES = 16;
+const ACTIVITIES = ['free', 'hopes', 'hmw', 'crazy8'];
+const KIND_COLORS = { hope: '#97edaa', fear: '#ffc5cd' };
 
 const key = (s, part) => `board:${s}:${part}`;
 const rid = n => Array.from(crypto.randomBytes(n), b => ALPH[b % ALPH.length]).join('');
@@ -57,7 +59,7 @@ async function read(req, res) {
   const authors = new Set(Object.values(pairs(notesFlat)).map(v => JSON.parse(v).pid)).size;
   const { keyHash, ...pub } = meta;
   return res.status(200).json({
-    rev, admin, meta: pub, notes,
+    rev, admin, meta: pub, notes, now: Date.now(),
     tally: meta.phase === 'vote' && !meta.reveal && !admin ? {} : tally,
     myVotes: (votes.find(([p]) => p === pid) || [, []])[1],
     voters: votes.filter(([, ids]) => ids.length).length, authors
@@ -73,7 +75,8 @@ async function write(req, res) {
     const k = rid(16);
     for (let tries = 0; tries < 6; tries++) {
       const s = rid(4);
-      const meta = { prompt, phase: 'post', themes: [], votesPer, reveal: false, names: true, created: Date.now(), keyHash: hash(k) };
+      const activity = ACTIVITIES.includes(b.activity) ? b.activity : 'free';
+      const meta = { prompt, activity, phase: 'post', themes: [], votesPer, reveal: false, names: true, timer: null, created: Date.now(), keyHash: hash(k) };
       const ok = await redis(['SET', key(s, 'meta'), JSON.stringify(meta), 'NX', 'EX', TTL]);
       if (ok) { await bump(s); return res.status(200).json({ code: s, key: k }); }
     }
@@ -91,24 +94,26 @@ async function write(req, res) {
     if (!text || !pid) return res.status(400).json({ error: 'empty' });
     const all = Object.values(pairs(await redis(['HGETALL', key(s, 'notes')]))).map(v => JSON.parse(v));
     if (all.length >= MAX_NOTES) return res.status(409).json({ error: 'board_full' });
-    if (all.filter(n => n.pid === pid).length >= MAX_PER_PERSON) return res.status(409).json({ error: 'too_many' });
-    const note = { id: rid(8), text, name: clean(b.name, 30), color: COLORS.includes(b.color) ? b.color : COLORS[0], theme: '', at: Date.now(), pid };
+    if (all.filter(n => n.pid === pid).length >= (meta.activity === 'crazy8' ? 8 : MAX_PER_PERSON)) return res.status(409).json({ error: 'too_many' });
+    const kind = meta.activity === 'hopes' ? (b.kind === 'fear' ? 'fear' : 'hope') : '';
+    const note = { id: rid(8), text, name: clean(b.name, 30), color: kind ? KIND_COLORS[kind] : (COLORS.includes(b.color) ? b.color : COLORS[0]), kind, done: false, theme: '', at: Date.now(), pid };
     await redis(['HSET', key(s, 'notes'), note.id, JSON.stringify(note)]);
     return res.status(200).json({ rev: await bump(s), id: note.id });
   }
 
-  if (action === 'edit' || action === 'delete' || action === 'move') {
+  if (action === 'edit' || action === 'delete' || action === 'move' || action === 'done') {
     const raw = await redis(['HGET', key(s, 'notes'), clean(b.id, 12)]);
     if (!raw) return res.status(404).json({ error: 'no_note' });
     const note = JSON.parse(raw);
     const own = pid && note.pid === pid;
-    if (action === 'move' && !admin) return res.status(403).json({ error: 'facilitator_only' });
-    if (action !== 'move' && !own && !admin) return res.status(403).json({ error: 'not_yours' });
+    if ((action === 'move' || action === 'done') && !admin) return res.status(403).json({ error: 'facilitator_only' });
+    if (action !== 'move' && action !== 'done' && !own && !admin) return res.status(403).json({ error: 'not_yours' });
     if (action === 'delete') {
       await redis(['HDEL', key(s, 'notes'), note.id]);
     } else {
       if (action === 'edit') { const t = clean(b.text, 200); if (!t) return res.status(400).json({ error: 'empty' }); note.text = t; }
       if (action === 'move') note.theme = meta.themes.some(t => t.id === b.theme) ? b.theme : '';
+      if (action === 'done') note.done = !note.done;
       await redis(['HSET', key(s, 'notes'), note.id, JSON.stringify(note)]);
     }
     return res.status(200).json({ rev: await bump(s) });
@@ -132,6 +137,8 @@ async function write(req, res) {
     if (p.votesPer !== undefined) meta.votesPer = Math.min(10, Math.max(1, Number(p.votesPer) || 3));
     if (p.reveal !== undefined) meta.reveal = Boolean(p.reveal);
     if (p.names !== undefined) meta.names = Boolean(p.names);
+    if (ACTIVITIES.includes(p.activity)) meta.activity = p.activity;
+    if (p.timer !== undefined) { const secs = Math.min(3600, Math.max(10, Number(p.timer && p.timer.secs) || 0)); meta.timer = p.timer && secs ? { secs, endsAt: Date.now() + secs * 1000 } : null; }
     if (Array.isArray(p.themes)) meta.themes = p.themes.slice(0, MAX_THEMES).map(t => ({ id: clean(t.id, 12) || rid(6), name: clean(t.name, 40) || 'Theme' }));
     await redis(['SET', key(s, 'meta'), JSON.stringify(meta), 'EX', TTL]);
     if (Array.isArray(p.themes)) {

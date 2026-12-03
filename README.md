@@ -22,6 +22,14 @@ A second page on the same site. The facilitator creates a board and puts the big
 3. **Vote:** everyone gets dots to spend on the notes that matter most.
 4. **Results:** notes ranked by votes, ready to copy or download as a spreadsheet.
 
+Pick an activity when you create a board (you can switch later):
+- **Open question:** free sticky notes.
+- **Hopes & fears:** each note is a hope or a fear, shown in two columns; tick notes off as addressed when you revisit them.
+- **How might we…:** phones build each note as a "How might we…, so that…?" question.
+- **Crazy 8s:** eight idea slots per person against a countdown timer.
+
+Any activity can use the shared countdown timer, shown on the big screen and on every phone.
+
 It uses the same database as the sandbox. Without one, it runs in demo mode and only syncs between tabs in one browser. Boards expire 30 days after their last change. Keep the facilitator link (with `k=` in it) private: it lets anyone run the board.
 
 ## Deploy on Vercel
