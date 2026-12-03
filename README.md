@@ -13,6 +13,17 @@ Everyone who opens the link sees the same map, and changes appear for others wit
 
 The sample project (wind turbine blade recycling) and all its stakeholders are fictional.
 
+## Live workshop board (`/board`)
+
+A second page on the same site. The facilitator creates a board and puts the big-screen view on a projector; people scan the QR code and post sticky notes from their phones without logging in. Then:
+
+1. **Post notes:** notes appear on the big screen live.
+2. **Sort into themes:** posting closes and the facilitator drags notes into theme columns.
+3. **Vote:** everyone gets dots to spend on the notes that matter most.
+4. **Results:** notes ranked by votes, ready to copy or download as a spreadsheet.
+
+It uses the same database as the sandbox. Without one, it runs in demo mode and only syncs between tabs in one browser. Boards expire 30 days after their last change. Keep the facilitator link (with `k=` in it) private: it lets anyone run the board.
+
 ## Deploy on Vercel
 
 1. In Vercel, choose **Add New → Project** and import this GitHub repo. No build settings are needed. Click **Deploy**.

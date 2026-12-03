@@ -17,3 +17,15 @@ export async function redis(command) {
   if (j.error) throw new Error(j.error);
   return j.result;
 }
+
+// Several commands in one round trip (Upstash's /pipeline endpoint). Returns each command's result.
+export async function pipeline(commands) {
+  const r = await fetch(URL_.replace(/\/$/, '') + '/pipeline', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(commands)
+  });
+  const j = await r.json();
+  if (!Array.isArray(j)) throw new Error(j.error || 'pipeline failed');
+  return j.map(x => { if (x.error) throw new Error(x.error); return x.result; });
+}
